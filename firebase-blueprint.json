@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private academic preferences and semester settings for a student.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "semesterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "dailyStudyGoalHours": { "type": "number" },
+        "weeklyTaskGoal": { "type": "integer" },
+        "reminderMinutesBefore": { "type": "integer" },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "browserNotifications": { "type": "boolean" },
+        "seeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "semesterName", "dailyStudyGoalHours", "weeklyTaskGoal", "reminderMinutesBefore", "theme", "browserNotifications", "seeded", "createdAt", "updatedAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Enrolled semester course with credit hours, target grade, and color identifier.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "instructor": { "type": "string", "maxLength": 100 },
+        "room": { "type": "string", "maxLength": 80 },
+        "credits": { "type": "number" },
+        "color": { "type": "string", "enum": ["indigo", "cyan", "emerald", "amber", "rose", "violet"] },
+        "targetGrade": { "type": "number" },
+        "manualGrade": { "type": "number" },
+        "useManualGrade": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "instructor", "room", "credits", "color", "targetGrade", "manualGrade", "useManualGrade", "createdAt", "updatedAt"]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "Homework assignment, personal study task, or upcoming exam with priority, deadline, and optional grading weights.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "kind": { "type": "string", "enum": ["homework", "task", "exam"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "done"] },
+        "dueDate": { "type": "string", "minLength": 10, "maxLength": 25 },
+        "estimatedHours": { "type": "number" },
+        "weightPercent": { "type": "number" },
+        "scoreEarned": { "type": "number" },
+        "scoreMax": { "type": "number" },
+        "hasGrade": { "type": "boolean" },
+        "reminderEnabled": { "type": "boolean" },
+        "location": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "courseId", "title", "description", "kind", "priority", "status", "dueDate", "estimatedHours", "weightPercent", "scoreEarned", "scoreMax", "hasGrade", "reminderEnabled", "location", "createdAt", "updatedAt"]
+    },
+    "ScheduleSlot": {
+      "title": "Schedule Slot",
+      "description": "Recurring weekly class meeting block.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "dayOfWeek": { "type": "integer" },
+        "startTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "endTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "room": { "type": "string", "maxLength": 80 },
+        "label": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "courseId", "dayOfWeek", "startTime", "endTime", "room", "label", "createdAt", "updatedAt"]
+    },
+    "StudyLog": {
+      "title": "Study Log",
+      "description": "Logged study session minutes from Pomodoro timer or manual entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "minutes": { "type": "integer" },
+        "source": { "type": "string", "enum": ["pomodoro", "manual"] },
+        "label": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "courseId", "date", "minutes", "source", "label", "createdAt"]
+    },
+    "ClassNote": {
+      "title": "Class Note",
+      "description": "Preparation or lecture notes tied to a course and future class date.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "content": { "type": "string", "maxLength": 12000 },
+        "classDate": { "type": "string", "maxLength": 10 },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "courseId", "title", "content", "classDate", "pinned", "createdAt", "updatedAt"]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "Study flashcard belonging to a course deck with mastery status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "deckName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "front": { "type": "string", "minLength": 1, "maxLength": 360 },
+        "back": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "hint": { "type": "string", "maxLength": 240 },
+        "mastery": { "type": "string", "enum": ["new", "learning", "good", "mastered"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "courseId", "deckName", "front", "back", "hint", "mastery", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile preferences doc (info) for the authenticated user."
+    },
+    "/users/{userId}/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Courses enrolled by the user for the current semester."
+    },
+    "/users/{userId}/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/Assignment" },
+      "description": "Homework assignments, study tasks, and exams owned by the user."
+    },
+    "/users/{userId}/schedule/{slotId}": {
+      "schema": { "$ref": "#/entities/ScheduleSlot" },
+      "description": "Weekly recurring class schedule blocks."
+    },
+    "/users/{userId}/studyLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StudyLog" },
+      "description": "Daily study duration logs recorded by Pomodoro or manual entry."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/ClassNote" },
+      "description": "Future and current class notes."
+    },
+    "/users/{userId}/flashcards/{cardId}": {
+      "schema": { "$ref": "#/entities/Flashcard" },
+      "description": "Study flashcards grouped by deck and course."
+    }
+  }
+}

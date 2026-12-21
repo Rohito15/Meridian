@@ -1,0 +1,6 @@
+{
+  "name": "Meridian",
+  "description": "A friendly, futuristic semester progress tracker for managing courses, assignments, grades, GPA, daily study hours, weekly class schedules, exam calendars, class notes, reminders, a Pomodoro timer, and AI-powered flashcard generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

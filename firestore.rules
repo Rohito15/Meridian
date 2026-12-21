@@ -1,0 +1,326 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp;
+    }
+
+    function isOptionalDateStr(s, maxLen) {
+      return s is string && s.size() <= maxLen;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'semesterName', 'dailyStudyGoalHours',
+          'weeklyTaskGoal', 'reminderMinutesBefore', 'theme',
+          'browserNotifications', 'seeded', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'semesterName', 'dailyStudyGoalHours',
+          'weeklyTaskGoal', 'reminderMinutesBefore', 'theme',
+          'browserNotifications', 'seeded', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.semesterName is string && data.semesterName.size() >= 1 && data.semesterName.size() <= 80
+        && data.dailyStudyGoalHours is number && data.dailyStudyGoalHours >= 0.5 && data.dailyStudyGoalHours <= 16
+        && data.weeklyTaskGoal is int && data.weeklyTaskGoal >= 1 && data.weeklyTaskGoal <= 100
+        && data.reminderMinutesBefore is int && data.reminderMinutesBefore >= 5 && data.reminderMinutesBefore <= 1440
+        && data.theme in ['light', 'dark']
+        && data.browserNotifications is bool
+        && data.seeded is bool
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCourse(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'code', 'name', 'instructor', 'room', 'credits',
+          'color', 'targetGrade', 'manualGrade', 'useManualGrade', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'code', 'name', 'instructor', 'room', 'credits',
+          'color', 'targetGrade', 'manualGrade', 'useManualGrade', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 24
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.instructor is string && data.instructor.size() <= 100
+        && data.room is string && data.room.size() <= 80
+        && data.credits is number && data.credits >= 0.5 && data.credits <= 12
+        && data.color in ['indigo', 'cyan', 'emerald', 'amber', 'rose', 'violet']
+        && data.targetGrade is number && data.targetGrade >= 0 && data.targetGrade <= 100
+        && data.manualGrade is number && data.manualGrade >= 0 && data.manualGrade <= 100
+        && data.useManualGrade is bool
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAssignment(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'courseId', 'title', 'description', 'kind', 'priority',
+          'status', 'dueDate', 'estimatedHours', 'weightPercent',
+          'scoreEarned', 'scoreMax', 'hasGrade', 'reminderEnabled', 'location',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'courseId', 'title', 'description', 'kind', 'priority',
+          'status', 'dueDate', 'estimatedHours', 'weightPercent',
+          'scoreEarned', 'scoreMax', 'hasGrade', 'reminderEnabled', 'location',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.courseId is string && data.courseId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 1200
+        && data.kind in ['homework', 'task', 'exam']
+        && data.priority in ['low', 'medium', 'high', 'urgent']
+        && data.status in ['todo', 'in_progress', 'done']
+        && data.dueDate is string && data.dueDate.size() >= 10 && data.dueDate.size() <= 25
+        && data.estimatedHours is number && data.estimatedHours >= 0 && data.estimatedHours <= 200
+        && data.weightPercent is number && data.weightPercent >= 0 && data.weightPercent <= 100
+        && data.scoreEarned is number && data.scoreEarned >= 0 && data.scoreEarned <= 10000
+        && data.scoreMax is number && data.scoreMax >= 0 && data.scoreMax <= 10000
+        && data.hasGrade is bool
+        && data.reminderEnabled is bool
+        && data.location is string && data.location.size() <= 100
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidScheduleSlot(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'courseId', 'dayOfWeek', 'startTime', 'endTime',
+          'room', 'label', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'courseId', 'dayOfWeek', 'startTime', 'endTime',
+          'room', 'label', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.courseId is string && data.courseId.size() >= 1 && data.courseId.size() <= 128
+        && data.dayOfWeek is int && data.dayOfWeek >= 0 && data.dayOfWeek <= 6
+        && data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^[0-2][0-9]:[0-5][0-9]$')
+        && data.endTime is string && data.endTime.size() == 5 && data.endTime.matches('^[0-2][0-9]:[0-5][0-9]$')
+        && data.room is string && data.room.size() <= 80
+        && data.label is string && data.label.size() <= 60
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudyLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'courseId', 'date', 'minutes', 'source', 'label', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'courseId', 'date', 'minutes', 'source', 'label', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && data.courseId is string && data.courseId.size() <= 128
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.minutes is int && data.minutes >= 1 && data.minutes <= 720
+        && data.source in ['pomodoro', 'manual']
+        && data.label is string && data.label.size() <= 120
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidClassNote(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'courseId', 'title', 'content', 'classDate', 'pinned',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'courseId', 'title', 'content', 'classDate', 'pinned',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.courseId is string && data.courseId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.content is string && data.content.size() <= 12000
+        && isOptionalDateStr(data.classDate, 10)
+        && data.pinned is bool
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFlashcard(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'courseId', 'deckName', 'front', 'back', 'hint',
+          'mastery', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'courseId', 'deckName', 'front', 'back', 'hint',
+          'mastery', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.courseId is string && data.courseId.size() <= 128
+        && data.deckName is string && data.deckName.size() >= 1 && data.deckName.size() <= 100
+        && data.front is string && data.front.size() >= 1 && data.front.size() <= 360
+        && data.back is string && data.back.size() >= 1 && data.back.size() <= 800
+        && data.hint is string && data.hint.size() <= 240
+        && data.mastery in ['new', 'learning', 'good', 'mastered']
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User Scoped Collections (Strict PII & Tenant Isolation) ---
+    match /users/{userId}/profile/{docId} {
+      allow get: if isOwner(userId) && docId == 'info';
+      allow list: if false;
+      allow create: if isOwner(userId) && isVerified() && docId == 'info'
+        && isValidProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isVerified() && docId == 'info'
+        && isValidProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'semesterName', 'dailyStudyGoalHours', 'weeklyTaskGoal',
+          'reminderMinutesBefore', 'theme', 'browserNotifications', 'seeded', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/courses/{courseId} {
+      allow get: if isOwner(userId) && isValidId(courseId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isVerified() && isValidId(courseId)
+        && isValidCourse(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isVerified() && isValidId(courseId)
+        && isValidCourse(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'instructor', 'room', 'credits', 'color',
+          'targetGrade', 'manualGrade', 'useManualGrade', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isVerified() && isValidId(courseId);
+    }
+
+    match /users/{userId}/assignments/{assignmentId} {
+      allow get: if isOwner(userId) && isValidId(assignmentId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isVerified() && isValidId(assignmentId)
+        && isValidAssignment(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isVerified() && isValidId(assignmentId)
+        && isValidAssignment(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'courseId', 'title', 'description', 'kind', 'priority', 'status',
+            'dueDate', 'estimatedHours', 'weightPercent', 'scoreEarned', 'scoreMax',
+            'hasGrade', 'reminderEnabled', 'location', 'updatedAt'
+          ])
+        );
+      allow delete: if isOwner(userId) && isVerified() && isValidId(assignmentId);
+    }
+
+    match /users/{userId}/schedule/{slotId} {
+      allow get: if isOwner(userId) && isValidId(slotId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isVerified() && isValidId(slotId)
+        && isValidScheduleSlot(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isVerified() && isValidId(slotId)
+        && isValidScheduleSlot(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'courseId', 'dayOfWeek', 'startTime', 'endTime', 'room', 'label', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isVerified() && isValidId(slotId);
+    }
+
+    match /users/{userId}/studyLogs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isVerified() && isValidId(logId)
+        && isValidStudyLog(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(userId) && isVerified() && isValidId(logId);
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      allow get: if isOwner(userId) && isValidId(noteId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isVerified() && isValidId(noteId)
+        && isValidClassNote(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isVerified() && isValidId(noteId)
+        && isValidClassNote(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'courseId', 'title', 'content', 'classDate', 'pinned', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isVerified() && isValidId(noteId);
+    }
+
+    match /users/{userId}/flashcards/{cardId} {
+      allow get: if isOwner(userId) && isValidId(cardId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isVerified() && isValidId(cardId)
+        && isValidFlashcard(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isVerified() && isValidId(cardId)
+        && isValidFlashcard(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['mastery', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'courseId', 'deckName', 'front', 'back', 'hint', 'mastery', 'updatedAt'
+          ])
+        );
+      allow delete: if isOwner(userId) && isVerified() && isValidId(cardId);
+    }
+  }
+}
