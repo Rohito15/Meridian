@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -153,6 +155,17 @@ function WorkspaceApp() {
   }, [theme]);
 
   useEffect(() => {
+    getRedirectResult(auth).catch((err: unknown) => {
+      const code = (err as { code?: string } | null)?.code ?? '';
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          'This domain is not authorized for Google Sign-In yet. Add it under Firebase Console → Authentication → Settings → Authorized domains.',
+        );
+      } else if (err instanceof Error && code !== 'auth/popup-closed-by-user') {
+        setAuthError(err.message);
+      }
+    });
+
     const unsub = onAuthStateChanged(auth, (fbUser) => {
       setUser(fbUser);
       setAuthReady(true);
@@ -198,8 +211,34 @@ function WorkspaceApp() {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
+      const code = (err as { code?: string } | null)?.code ?? '';
       const msg = err instanceof Error ? err.message : 'Sign-in could not be completed.';
-      setAuthError(msg.includes('popup-closed') ? 'Sign-in window was closed.' : msg);
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        msg.includes('popup-blocked')
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          const redirectMsg =
+            redirectErr instanceof Error ? redirectErr.message : 'Sign-in redirect failed.';
+          setAuthError(
+            `${redirectMsg} You can also allow popups for this site in your browser settings and try again.`,
+          );
+          return;
+        }
+      }
+      if (code === 'auth/popup-closed-by-user' || msg.includes('popup-closed')) {
+        setAuthError('Sign-in window was closed.');
+      } else if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+        setAuthError(
+          'This domain is not authorized for Google Sign-In yet. Add it under Firebase Console → Authentication → Settings → Authorized domains.',
+        );
+      } else {
+        setAuthError(msg);
+      }
     } finally {
       setSigningIn(false);
     }
